@@ -50,6 +50,16 @@ CREATE DATABASE music_homework;
 --
 -- Hint: Use SERIAL for auto-increment, CHECK constraints for validations, DEFAULT for automatic values
 
+CREATE TABLE albums (
+    id SERIAL PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    release_year INT NOT NULL CHECK (release_year BETWEEN 1900 and 2030),
+    duration_minutes INT CHECK (duration_minutes IS NULL OR duratio_minutes > 0),
+    sales_millions NUMERIC(3,1) CHECK (sales_millions IS NULL OR sales_millions >= 0),
+    rating NUMERIC (3,1) CHECK (rating IS NULL OR rating BETWEEN 0 AND 10),
+    create_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 
 -- Exercise 1.2: Create the artists table
 -- Create a table called 'artists' with:
@@ -61,7 +71,13 @@ CREATE DATABASE music_homework;
 --
 -- Hint: Similar structure to albums table
 
-
+CREATE TABLE artist (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    birth_year INT CHECK (birth_year IS NULL OR birth_year BETWEEN 1900 AND 2020),
+    country VARCHAR(100),
+    genre_specialty VARCHAR(100)
+);
 
 -- Exercise 1.3: Create the songs table
 -- Create a table called 'songs' with:
@@ -71,20 +87,34 @@ CREATE DATABASE music_homework;
 -- - track_number: Whole number, must be positive
 -- - album_id: Whole number (optional for now, we'll link it to albums later)
 
-
+CREATE TABLE songs (
+    id SERIAL PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    duration_seconds INT NOT NULL CHECK (duration_seconds > 0),
+    track_number INT CHECK (track_number IS NULL OR track_number > 0),
+    album_id INT
+);
 
 -- Exercise 1.4: Create the genres table
 -- Create a table called 'genres' with:
 -- - id: Auto-incrementing primary key
 -- - name: Text up to 50 characters, required, must be unique (no duplicate genre names)
 
-
+CREATE TABLE genre (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(50) NOT NULL UNIQUE 
+);
 
 -- Exercise 1.5: Verify your tables
 -- Write a query to list all tables you just created (should show: albums, artists, songs, genres)
 --
 -- Hint: Query information_schema.tables, filter by table_schema = 'public'
 
+SELECT table_name
+FROM information_schema.tables
+WHERE table_schema = "public"
+AND table_type = "BASE TABLE"
+ORDER BY table_name;
 
 
 -- ============================================
@@ -94,19 +124,22 @@ CREATE DATABASE music_homework;
 -- Exercise 2.1: Add a column to albums
 -- Add a column called 'label' to the albums table that can hold up to 150 characters of text
 
-
+ALTER TABLE albums
+ADD COLUMN label VARCHAR(150);
 
 -- Exercise 2.2: Add a column with a default value
 -- Add a column called 'is_explicit' to the albums table
 -- This should be a true/false value that defaults to false
 
-
+ALTER TABLE albums
+ADD COLUMN is_explicit BOOLEAN NOT NULL DEFAULT false;
 
 -- Exercise 2.3: Add a column to artists
 -- Add a column called 'is_active' to the artists table
 -- This should be a true/false value that defaults to true
 
-
+ALTER TABLE artists
+ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT true;
 
 -- Exercise 2.4: Modify a column
 -- The duration_seconds column in the songs table currently requires a value
@@ -114,12 +147,14 @@ CREATE DATABASE music_homework;
 --
 -- Hint: Use ALTER COLUMN with DROP NOT NULL
 
-
+ALTER TABLE songs 
+ALTER COLUMN duration_seconds DROP NOT NULL;
 
 -- Exercise 2.5: Rename a column
 -- Rename the 'label' column in the albums table to 'record_label'
 
-
+ALTER TABLE albums
+RENAME COLUMN label TO record_label;
 
 -- ============================================
 -- SECTION 3: Basic Single-Table Queries
@@ -130,63 +165,86 @@ CREATE DATABASE music_homework;
 -- Exercise 3.1: Select all albums
 -- Retrieve all information about every album in the database
 
-
+SELECT * FROM albumns:
 
 -- Exercise 3.2: Count total albums
 -- How many albums are in the database?
 
-
+SELECT COUNT(*) AS total_albums FROM albums
 
 -- Exercise 3.3: Filter albums by year
 -- Find all albums released after 2010
 -- Show the title and release year
 -- Sort by newest first
 
-
+SELECT title, release_year
+FROM albums
+WHERE release_year > 2010
+ORDER BY release_year DESC;
 
 -- Exercise 3.4: High-rated albums
 -- Find all albums with a rating of 8.0 or higher
 -- Show the title, rating, and release year
 -- Sort by highest rating first
 
-
+SELECT title, rating, release_year
+FROM albums
+WHERE rating >= 8.0
+ORDER BY rating DESC;
 
 -- Exercise 3.5: Albums from a specific decade
 -- Find all albums released in the 2010s (2010-2019)
 -- Show the title, release year, and rating
 
-
+SELECT title, release_year, rating
+FROM albums
+WHERE release_year BETWEEN 2010 AND 2019
 
 -- Exercise 3.6: Top 10 best-selling albums
 -- Find the 10 best-selling albums
 -- Show the title, sales in millions, and release year
 -- Sort by highest sales first
 
-
+SELECT title, sales_millions, release_year
+FROM albums
+ORDER BY sales_millions DESC
+LIMIT 10;
 
 -- Exercise 3.7: Average album rating
 -- Calculate the average rating across all albums
 -- Round the result to 2 decimal places
 
-
+SELECT RANDOM(AVG(rating), 2) AS avg_rating
+FROM albums;
 
 -- Exercise 3.8: Count albums by decade
 -- Group albums by decade (1960s, 1970s, 1980s, etc.) and count how many are in each
 -- Show the decade and count of albums
 -- Sort by most recent decade first
 
-
+SELECT
+    (release_year - (release_year % 10)) AS decade,
+    COUNT(*) AS album_count
+FROM albums
+GROUP BY decade
+ORDER BY decade DESC;
 
 -- Exercise 3.9: Albums with specific keywords
 -- Find all albums where the title contains the word 'Love' (case-insensitive)
 
-
+SELECT *
+FROM albums
+WHERE title ILIKE '%love%';
 
 -- Exercise 3.10: Pagination
 -- Get albums 11-20 when sorted by release year (newest first)
 -- This is like showing "page 2" of results, with 10 albums per page
 
-
+SELECT * 
+FROM albums
+ORDER BY release_year DESC
+OFFSET 10
+LIMIT 10;
 
 -- ============================================
 -- SECTION 4: Create Relationship Tables
@@ -210,7 +268,19 @@ CREATE DATABASE music_homework;
 --
 -- Hint: Use composite PRIMARY KEY (album_id, artist_id), FOREIGN KEY with ON DELETE CASCADE
 
+CREATE TABLE album_artists (
+    album_id INT NOT NULL,
+    artist_id INT NOT NULL,
+    role VARCHAR(50),
 
+    PRIMARY KEY (album_id, artist_id),
+
+    CONSTRAINT fk_album_artists_album
+     FOREIGN KEY (album_id) REFERENCES albums(id) ON DELETE CASCADE,
+
+    CONSTRAINT fk_album_artists_artist
+     FOREIGN KEY (artist_id) REFERENCES artists(id) ON DELETE CASCADE
+);
 
 -- Exercise 4.2: Create the song_artists junction table
 -- This table links songs and artists (useful for featuring artists on individual tracks)
@@ -227,7 +297,19 @@ CREATE DATABASE music_homework;
 --
 -- Hint: Similar structure to album_artists table
 
+CREATE TABLE song_artists ( 
+    song_id INT NOT NULL,
+    artist_id INT NOT NULL,
+    role VARCHAR (50),
 
+    PRIMARY KEY (song_id, artist_id),
+
+    CONSTRAINT fk_songs_artists_song
+     FOREIGN KEY (song_id) REFERENCES songs(id) ON DELETE CASCADE,
+    
+    CONSTRAINT fk_songs_artists_artist
+     FOREIGN KEY (artist_id) REFERENCES artists(id) ON DELETE CASCADE
+);
 
 -- Exercise 4.3: Create the album_genres junction table
 -- This table links albums and genres (an album can have multiple genres)
@@ -241,7 +323,18 @@ CREATE DATABASE music_homework;
 -- - album_id must reference albums table with cascade delete
 -- - genre_id must reference genres table with cascade delete
 
+CREATE TABLE album_genres (
+    album_id INT NOT NULL,
+    genre_id INT NOT NULL,
 
+    PRIMARY KEY (album_id, genre_id),
+
+    CONSTRAINT fk_album_genres_album
+     FOREIGN KEY (album_id) REFERENCES albums(id) ON DELETE CASCADE,
+
+    CONSTRAINT fk_album_genres_genre
+     FOREIGN KEY (genre_id) REFERENCES genres(id) ON DELETE CASCADE
+);
 
 -- Exercise 4.4: Create the reviews table
 -- This table stores user reviews for albums (each album can have many reviews)
@@ -260,7 +353,18 @@ CREATE DATABASE music_homework;
 --
 -- Hint: Use TEXT for long text, DATE for dates, DEFAULT CURRENT_DATE for automatic date
 
+CREATE TABLE reviews (
+  id SERIAL PRIMARY KEY,
+  album_id INT NOT NULL,
+  reviewer_name VARCHAR(255) NOT NULL,
+  rating INT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  review_text TEXT,
+  review_date DATE NOT NULL DEFAULT CURRENT_DATE,
+  helpful_count INT NOT NULL DEFAULT 0 CHECK (helpful_count >= 0),
 
+  CONSTRAINT fk_reviews_album
+    FOREIGN KEY (album_id) REFERENCES albums(id) ON DELETE CASCADE
+);
 
 -- Exercise 4.5: Add foreign key to songs table
 -- Remember when we created the songs table, we added an album_id column but didn't link it yet?
@@ -270,13 +374,19 @@ CREATE DATABASE music_homework;
 --
 -- Hint: Use ALTER TABLE...ADD CONSTRAINT...FOREIGN KEY
 
-
+ALTER TABLE songs
+ADD CONSTRAINT fk_songs_album
+FOREIGN KEY (album_id) REFERENCES albums(id) ON DELETE CASCADE;
 
 -- Exercise 4.6: Verify your schema
 -- List all your tables to confirm you now have 8 tables total
 -- Expected: albums, artists, songs, genres, album_artists, song_artists, album_genres, reviews
 
-
+SELECT table_name 
+FROM information_schema.tables
+WHERE table_schema = 'public'
+  AND table_type = 'BASE TABLE'
+ORDER BY table_name;
 
 -- ============================================
 -- SECTION 5: Practice Basic JOINs
@@ -288,23 +398,38 @@ CREATE DATABASE music_homework;
 -- Show each album's title along with its artist's name
 -- You'll need to join three tables: albums, album_artists, and artists
 
-
+SELECT a.title AS album.title, ar.name AS artist_name
+FROM albums a 
+JOIN album.artists aa ON aa.album_id = a.id
+JOIN artists ar ON ar.id = aa.artist_id; 
 
 -- Exercise 5.2: Songs with their album titles
 -- Show each song's title along with the album title it belongs to
 
+SELECT s.title AS song_title, a.title AS album_title
+FROM songs s
+JOIN albums a ON a.id = s.album_id;
 
 
 -- Exercise 5.3: Albums with their genres
 -- Show each album's title along with its genre name
 -- You'll need to join three tables
 
+SELECT a.title AS album_title, g.name AS genre_name
+FROM albums a
+JOIN album_genres ag ON ag.album_id = a.id
+JOIN genres g ON g.id = ag.genre_id;
 
 
 -- Exercise 5.4: Count albums per artist
 -- For each artist, show their name and how many albums they have
 -- Sort by the artists with the most albums first
 
+SELECT ar.name, COUNT(DISTINCT aa.album_id) AS album_count
+FROM artists ar
+LEFT JOIN album_artists aa ON aa.artist_id = ar.id
+GROUP BY ar.name
+ORDER BY album_count DESC;
 
 
 -- Exercise 5.5: Count songs per album
@@ -312,6 +437,11 @@ CREATE DATABASE music_homework;
 -- Include albums even if they don't have any songs yet
 -- Group by album title
 
+SELECT a.title, COUNT(s.id) AS song_count
+FROM albums a
+LEFT JOIN songs s ON s.album_id = a.id
+GROUP BY a.title
+ORDER BY a.title;
 
 
 -- ============================================
