@@ -32,7 +32,7 @@
 -- ============================================
 -- PART 1: BUILD YOUR MUSIC DATABASE
 -- ============================================
-CREATE DATABASE music_homework;
+-- CREATE DATABASE music_homework;
 
 -- ============================================
 -- SECTION 1: Create Core Tables
@@ -50,14 +50,24 @@ CREATE DATABASE music_homework;
 --
 -- Hint: Use SERIAL for auto-increment, CHECK constraints for validations, DEFAULT for automatic values
 
+-- translation:
+-- a = albums
+-- ar = artists
+-- s = songs
+-- g = genres
+-- aa = album_artists
+-- ag = album_genres
+-- r = reviews
+
+
 CREATE TABLE albums (
     id SERIAL PRIMARY KEY,
     title VARCHAR(255) NOT NULL,
     release_year INT NOT NULL CHECK (release_year BETWEEN 1900 and 2030),
-    duration_minutes INT CHECK (duration_minutes IS NULL OR duratio_minutes > 0),
-    sales_millions NUMERIC(3,1) CHECK (sales_millions IS NULL OR sales_millions >= 0),
+    duration_minutes INT CHECK (duration_minutes IS NULL OR duration_minutes > 0),
+    sales_millions NUMERIC(10,2) CHECK (sales_millions IS NULL OR sales_millions >= 0),
     rating NUMERIC (3,1) CHECK (rating IS NULL OR rating BETWEEN 0 AND 10),
-    create_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 
@@ -71,7 +81,7 @@ CREATE TABLE albums (
 --
 -- Hint: Similar structure to albums table
 
-CREATE TABLE artist (
+CREATE TABLE artists (
     id SERIAL PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
     birth_year INT CHECK (birth_year IS NULL OR birth_year BETWEEN 1900 AND 2020),
@@ -100,7 +110,7 @@ CREATE TABLE songs (
 -- - id: Auto-incrementing primary key
 -- - name: Text up to 50 characters, required, must be unique (no duplicate genre names)
 
-CREATE TABLE genre (
+CREATE TABLE genres (
     id SERIAL PRIMARY KEY,
     name VARCHAR(50) NOT NULL UNIQUE 
 );
@@ -112,8 +122,8 @@ CREATE TABLE genre (
 
 SELECT table_name
 FROM information_schema.tables
-WHERE table_schema = "public"
-AND table_type = "BASE TABLE"
+WHERE table_schema = 'public'
+AND table_type = 'BASE TABLE'
 ORDER BY table_name;
 
 
@@ -165,12 +175,12 @@ RENAME COLUMN label TO record_label;
 -- Exercise 3.1: Select all albums
 -- Retrieve all information about every album in the database
 
-SELECT * FROM albumns:
+SELECT * FROM albums;
 
 -- Exercise 3.2: Count total albums
 -- How many albums are in the database?
 
-SELECT COUNT(*) AS total_albums FROM albums
+SELECT COUNT(*) AS total_albums FROM albums;
 
 -- Exercise 3.3: Filter albums by year
 -- Find all albums released after 2010
@@ -198,7 +208,7 @@ ORDER BY rating DESC;
 
 SELECT title, release_year, rating
 FROM albums
-WHERE release_year BETWEEN 2010 AND 2019
+WHERE release_year BETWEEN 2010 AND 2019;
 
 -- Exercise 3.6: Top 10 best-selling albums
 -- Find the 10 best-selling albums
@@ -214,7 +224,7 @@ LIMIT 10;
 -- Calculate the average rating across all albums
 -- Round the result to 2 decimal places
 
-SELECT RANDOM(AVG(rating), 2) AS avg_rating
+SELECT ROUND(AVG(rating), 2) AS avg_rating
 FROM albums;
 
 -- Exercise 3.8: Count albums by decade
@@ -398,9 +408,9 @@ ORDER BY table_name;
 -- Show each album's title along with its artist's name
 -- You'll need to join three tables: albums, album_artists, and artists
 
-SELECT a.title AS album.title, ar.name AS artist_name
+SELECT a.title AS album_title, ar.name AS artist_name
 FROM albums a 
-JOIN album.artists aa ON aa.album_id = a.id
+JOIN album_artists aa ON aa.album_id = a.id
 JOIN artists ar ON ar.id = aa.artist_id; 
 
 -- Exercise 5.2: Songs with their album titles
@@ -458,28 +468,43 @@ ORDER BY a.title;
 -- Exercise 6.1: Count loaded albums
 -- How many albums are now in the database? (Expected: ~30)
 
-
+SELECT COUNT(*) AS albums_count
+FROM albums;
 
 -- Exercise 6.2: Count loaded artists
 -- How many artists are now in the database? (Expected: ~15)
 
-
+SELECT COUNT(*) AS artists_count
+FROM artists;
 
 -- Exercise 6.3: Count loaded songs
 -- How many songs are now in the database? (Expected: ~50+)
 
-
+SELECT COUNT(*) AS song_count
+FROM songs;
 
 -- Exercise 6.4: Verify highest-rated album
 -- Which album has the highest rating? Show its title, rating, and release year
 
-
+SELECT title, rating, release_year
+FROM albums
+ORDER BY rating DESC NULLS LAST
+LIMIT 1;
 
 -- Exercise 6.5: View sample data
 -- Display 5 albums showing the album title, artist name, and genre name together
 -- This verifies the relationships are working correctly
 
-
+SELECT
+  a.title AS album_title,
+  ar.name AS artist_name,
+  g.name AS genre_name
+FROM albums a
+JOIN album_artists aa ON aa.album_id = a.id
+JOIN artists ar ON ar.id = aa.artist_id
+JOIN album_genres ag ON ag.album_id = a.id
+JOIN genres g ON g.id = ag.genre_id
+LIMIT 5;
 
 -- ============================================
 -- SECTION 7: Multi-Table JOINs
@@ -490,35 +515,85 @@ ORDER BY a.title;
 -- Album title, release year, rating, all artist names as one comma-separated string,
 -- and all genre names as one comma-separated string
 
-
+SELECT
+  a.id,
+  a.title,
+  a.release_year,
+  a.rating,
+  COALESCE(string_agg(DISTINCT ar.name, ', ' ORDER BY ar.name), '') AS artist_names,
+  COALESCE(string_agg(DISTINCT g.name, ', ' ORDER BY g.name), '') AS genre_names
+FROM albums a
+LEFT JOIN album_artists aa ON aa.album_id = a.id
+LEFT JOIN artists ar ON ar.id = aa.artist_id
+LEFT JOIN album_genres ag ON ag.album_id = a.id
+LEFT JOIN genres g ON g.id = ag.genre_id
+GROUP BY a.id
+ORDER BY a.release_year DESC, a.id DESC
+LIMIT 10;
 
 -- Exercise 7.2: Artist discography
 -- Find all albums by The Beatles (or another artist of your choice)
 -- Show the artist name, album title, release year, and rating
 -- Sort chronologically by release year
 
-
+SELECT
+  ar.name AS artist_name,
+  a.title AS album_title,
+  a.release_year,
+  a.rating
+FROM artists ar
+JOIN album_artists aa ON aa.artist_id = ar.id
+JOIN albums a ON a.id = aa.album_id
+WHERE ar.name = 'The Beatles'
+ORDER BY a.release_year ASC;
 
 -- Exercise 7.3: Songs from an album
 -- Display all songs from the album "Abbey Road" (or another album of your choice)
 -- Show the song title, track number, and duration in seconds
 -- Sort by track number
 
-
+SELECT
+  s.title,
+  s.track_number,
+  s.duration_seconds
+FROM songs s
+JOIN albums a ON a.id = s.album_id
+WHERE a.title = 'Abbey Road'
+ORDER BY s.track_number ASC;
 
 -- Exercise 7.4: Albums in a specific genre
 -- Find all Rock albums (or another genre of your choice)
 -- Display the album title, release year, artist name, and rating
 -- Sort by highest rating first
 
-
+SELECT
+  a.title,
+  a.release_year,
+  ar.name AS artist_name,
+  a.rating
+FROM albums a
+JOIN album_genres ag ON ag.album_id = a.id
+JOIN genres g ON g.id = ag.genre_id
+JOIN album_artists aa ON aa.album_id = a.id
+JOIN artists ar ON ar.id = aa.artist_id
+WHERE g.name = 'Rock'
+ORDER BY a.rating DESC NULLS LAST;
 
 -- Exercise 7.5: Artists who work in multiple genres
 -- Which artists have albums in 2 or more different genres?
 -- Show the artist name and count of distinct genres they work in
 -- Sort by artists with the most genre diversity first
 
-
+SELECT
+  ar.name AS artist_name,
+  COUNT(DISTINCT g.id) AS distinct_genres
+FROM artists ar
+JOIN album_artists aa ON aa.artist_id = ar.id
+JOIN album_genres ag ON ag.album_id = aa.album_id
+JOIN genres g ON g.id = ag.genre_id
+GROUP BY ar.id
+HAVING COUNT(DISTINCT g.id) >= 2
+ORDER BY distinct_genres DESC, ar.name;
 
 -- ============================================
 -- SECTION 8: Aggregates with JOINs
@@ -529,35 +604,75 @@ ORDER BY a.title;
 -- and count of albums in that genre
 -- Sort by highest average rating first
 
-
+SELECT
+  g.name AS genre_name,
+  ROUND(AVG(a.rating), 2) AS avg_album_rating,
+  COUNT(DISTINCT a.id) AS album_count
+FROM genres g
+JOIN album_genres ag ON ag.genre_id = g.id
+JOIN albums a ON a.id = ag.album_id
+GROUP BY g.id
+ORDER BY avg_album_rating DESC NULLS LAST;
 
 -- Exercise 8.2: Most prolific artists
 -- Find the 10 artists who have released the most albums
 -- Show the artist name, how many albums they have, and their average album rating
 -- Sort by most albums first
 
-
+SELECT
+  ar.name,
+  COUNT(DISTINCT a.id) AS album_count,
+  ROUND(AVG(a.rating), 2) AS avg_album_rating
+FROM artists ar
+JOIN album_artists aa ON aa.artist_id = ar.id
+JOIN albums a ON a.id = aa.album_id
+GROUP BY ar.id
+ORDER BY album_count DESC
+LIMIT 10;
 
 -- Exercise 8.3: Albums with review statistics
 -- For albums that have reviews, show the album title, average review rating (2 decimals),
 -- and count of reviews
 -- Show the top 10 by average review rating
 
-
+SELECT
+  a.title,
+  ROUND(AVG(r.rating), 2) AS avg_review_rating,
+  COUNT(r.id) AS review_count
+FROM albums a
+JOIN reviews r ON r.album_id = a.id
+GROUP BY a.id
+ORDER BY avg_review_rating DESC
+LIMIT 10;
 
 -- Exercise 8.4: Total sales by artist
 -- Calculate the total sales across all albums for each artist
 -- Show the artist name, total sales in millions, and number of albums
 -- Sort by highest total sales first
 
-
+SELECT
+  ar.name,
+  SUM(a.sales_millions) AS total_sales_millions,
+  COUNT(DISTINCT a.id) AS album_count
+FROM artists ar
+JOIN album_artists aa ON aa.artist_id = ar.id
+JOIN albums a ON a.id = aa.album_id
+GROUP BY ar.id
+ORDER BY total_sales_millions DESC NULLS LAST;
 
 -- Exercise 8.5: Decade analysis
 -- For each decade (1960s, 1970s, etc.), calculate:
 -- The decade, count of albums released, average rating, and total sales
 -- Sort by most recent decade first
 
-
+SELECT
+  (release_year - (release_year % 10)) AS decade,
+  COUNT(*) AS album_count,
+  ROUND(AVG(rating), 2) AS avg_rating,
+  SUM(sales_millions) AS total_sales_millions
+FROM albums
+GROUP BY decade
+ORDER BY decade DESC;
 
 -- ============================================
 -- SECTION 9: Complex Queries
@@ -568,34 +683,80 @@ ORDER BY a.title;
 -- Show the album title, rating, song count, and artist name
 -- Sort by highest rating first
 
-
+SELECT
+  a.title,
+  a.rating,
+  COUNT(s.id) AS song_count,
+  COALESCE(string_agg(DISTINCT ar.name, ', ' ORDER BY ar.name), '') AS artist_names
+FROM albums a
+JOIN songs s ON s.album_id = a.id
+LEFT JOIN album_artists aa ON aa.album_id = a.id
+LEFT JOIN artists ar ON ar.id = aa.artist_id
+WHERE a.rating >= 8.0
+GROUP BY a.id
+HAVING COUNT(s.id) >= 10
+ORDER BY a.rating DESC;
 
 -- Exercise 9.2: Artists with no albums in certain genres
 -- Find all artists who have never released a Pop album (or choose another genre)
 -- Show just the artist names
 
-
+SELECT ar.name
+FROM artists ar
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM album_artists aa
+  JOIN album_genres ag ON ag.album_id = aa.album_id
+  JOIN genres g ON g.id = ag.genre_id
+  WHERE aa.artist_id = ar.id
+    AND g.name = 'Pop'
+)
+ORDER BY ar.name;
 
 -- Exercise 9.3: Albums with above-average ratings
 -- Find all albums that have a rating higher than the average across all albums
 -- Show the title, rating, and how much higher it is than average (as "difference")
 -- Sort by highest rating first
 
-
+SELECT
+  title,
+  rating,
+  ROUND(rating - (SELECT AVG(rating) FROM albums), 2) AS difference
+FROM albums
+WHERE rating > (SELECT AVG(rating) FROM albums)
+ORDER BY rating DESC;
 
 -- Exercise 9.4: Most reviewed albums
 -- Which albums have received the most reviews?
 -- Show the album title, count of reviews, and average review rating
 -- Show the top 10
 
-
+SELECT
+  a.title,
+  COUNT(r.id) AS review_count,
+  ROUND(AVG(r.rating), 2) AS avg_review_rating
+FROM albums a
+JOIN reviews r ON r.album_id = a.id
+GROUP BY a.id
+ORDER BY review_count DESC
+LIMIT 10;
 
 -- Exercise 9.5: Genre popularity by decade
 -- For albums released in the 2010s (2010-2019), which genre was most popular?
 -- Show the genre name, count of albums, and average rating
 -- Sort by most albums first
 
-
+SELECT
+  g.name AS genre_name,
+  COUNT(DISTINCT a.id) AS album_count,
+  ROUND(AVG(a.rating), 2) AS avg_rating
+FROM albums a
+JOIN album_genres ag ON ag.album_id = a.id
+JOIN genres g ON g.id = ag.genre_id
+WHERE a.release_year BETWEEN 2010 AND 2019
+GROUP BY g.id
+ORDER BY album_count DESC
+LIMIT 1;
 
 -- ============================================
 -- SECTION 10: Practical API Scenarios
@@ -607,7 +768,18 @@ ORDER BY a.title;
 -- Show: album id, title, rating, release_year
 -- Sort by highest rating first
 
-
+SELECT
+  a.id,
+  a.title,
+  a.rating,
+  a.release_year
+FROM albums a
+JOIN album_genres ag ON ag.album_id = a.id
+JOIN genres g ON g.id = ag.genre_id
+WHERE g.name = 'Rock'
+  AND a.rating >= 8.0
+ORDER BY a.rating DESC
+LIMIT 10;
 
 -- Exercise 10.2: GET /albums/:id with full details
 -- Simulate an API endpoint that returns complete album details
@@ -616,7 +788,56 @@ ORDER BY a.title;
 -- a comma-separated list of artist names, a comma-separated list of genres,
 -- a comma-separated list of song titles, the count of reviews, and average review rating
 
-
+WITH chosen_album AS (
+  SELECT id
+  FROM albums
+  ORDER BY id
+  LIMIT 1
+),
+artist_names AS (
+  SELECT
+    aa.album_id,
+    string_agg(ar.name, ', ' ORDER BY ar.name) AS artist_names
+  FROM album_artists aa
+  JOIN artists ar ON ar.id = aa.artist_id
+  GROUP BY aa.album_id
+),
+genre_names AS (
+  SELECT
+    ag.album_id,
+    string_agg(g.name, ', ' ORDER BY g.name) AS genre_names
+  FROM album_genres ag
+  JOIN genres g ON g.id = ag.genre_id
+  GROUP BY ag.album_id
+),
+song_titles AS (
+  SELECT
+    s.album_id,
+    string_agg(s.title, ', ' ORDER BY s.track_number) AS song_titles
+  FROM songs s
+  GROUP BY s.album_id
+),
+review_stats AS (
+  SELECT
+    r.album_id,
+    COUNT(*) AS review_count,
+    ROUND(AVG(r.rating), 2) AS avg_review_rating
+  FROM reviews r
+  GROUP BY r.album_id
+)
+SELECT
+  a.*,
+  COALESCE(an.artist_names, '') AS artist_names,
+  COALESCE(gn.genre_names, '') AS genre_names,
+  COALESCE(st.song_titles, '') AS song_titles,
+  COALESCE(rs.review_count, 0) AS review_count,
+  rs.avg_review_rating AS avg_review_rating
+FROM albums a
+JOIN chosen_album ca ON ca.id = a.id
+LEFT JOIN artist_names an ON an.album_id = a.id
+LEFT JOIN genre_names gn ON gn.album_id = a.id
+LEFT JOIN song_titles st ON st.album_id = a.id
+LEFT JOIN review_stats rs ON rs.album_id = a.id;
 
 -- Exercise 10.3: GET /artists/:id/albums
 -- Simulate an API endpoint that returns all albums by a specific artist
@@ -624,7 +845,20 @@ ORDER BY a.title;
 -- Album title, release year, rating, sales in millions, and genres (comma-separated)
 -- Sort by most recent first
 
-
+SELECT
+  a.title,
+  a.release_year,
+  a.rating,
+  a.sales_millions,
+  COALESCE(string_agg(DISTINCT g.name, ', ' ORDER BY g.name), '') AS genres
+FROM artists ar
+JOIN album_artists aa ON aa.artist_id = ar.id
+JOIN albums a ON a.id = aa.album_id
+LEFT JOIN album_genres ag ON ag.album_id = a.id
+LEFT JOIN genres g ON g.id = ag.genre_id
+WHERE ar.id = (SELECT id FROM artists ORDER BY id LIMIT 1)
+GROUP BY a.id
+ORDER BY a.release_year DESC;
 
 -- Exercise 10.4: Search functionality
 -- Simulate a search feature: find all albums, artists, or songs with "Love" in the name
@@ -632,7 +866,17 @@ ORDER BY a.title;
 -- Show what type it is ('album', 'artist', or 'song') and the name
 -- Include some related information for context
 
-
+SELECT 'album' AS type, title AS name
+FROM albums
+WHERE title ILIKE '%love%'
+UNION ALL
+SELECT 'artist' AS type, name
+FROM artists
+WHERE name ILIKE '%love%'
+UNION ALL
+SELECT 'song' AS type, title
+FROM songs
+WHERE title ILIKE '%love%';
 
 -- Exercise 10.5: Top genres by average rating
 -- Find high-quality genres that have both:
@@ -641,7 +885,17 @@ ORDER BY a.title;
 -- Show the genre name, average rating, and album count
 -- Sort by highest average rating first
 
-
+SELECT
+  g.name AS genre_name,
+  ROUND(AVG(a.rating), 2) AS avg_rating,
+  COUNT(DISTINCT a.id) AS album_count
+FROM genres g
+JOIN album_genres ag ON ag.genre_id = g.id
+JOIN albums a ON a.id = ag.album_id
+GROUP BY g.id
+HAVING AVG(a.rating) > 7.5
+   AND COUNT(DISTINCT a.id) >= 3
+ORDER BY avg_rating DESC;
 
 -- ============================================
 -- End of Homework
